@@ -25,13 +25,13 @@ namespace TiltedPhoques
         settings.multi_threaded_message_loop = true;
         settings.windowless_rendering_enabled = true;
 
-        // TODO(cosideci): properly check debug mode for releasedbg
-//#ifdef DEBUG
+#ifdef DEBUG
         settings.log_severity = LOGSEVERITY_VERBOSE;
         settings.remote_debugging_port = 8384;
-//#else
-        //settings.log_severity = LOGSEVERITY_VERBOSE;
-//#endif
+#else
+        // Verbose logging slows start-up, and an open debugging port lets any local program drive the overlay
+        settings.log_severity = LOGSEVERITY_WARNING;
+#endif
 
         // Only the first instance will use real CEF cache, extra instances' caches go in
         // %TEMP% (see `root_cache_path` docs)
@@ -157,6 +157,16 @@ namespace TiltedPhoques
         aCommandLine->AppendSwitch("allow-universal-access-from-files");
         // Stop Chromium de-elevating by relaunching the spoofed SkyrimSE.exe, which starts vanilla Skyrim
         aCommandLine->AppendSwitch("do-not-de-elevate");
+
+        // The overlay is a local page, not a browser: skip Chrome's first-run setup and its calls to Google services
+        // (component updates, sync, background requests), which ran on the game's main thread before its first frame.
+        if (aProcessType.empty())
+        {
+            aCommandLine->AppendSwitch("no-first-run");
+            aCommandLine->AppendSwitch("disable-component-update");
+            aCommandLine->AppendSwitch("disable-background-networking");
+            aCommandLine->AppendSwitch("disable-sync");
+        }
     }
 
     std::wstring OverlayApp::GetCefCachePath(const std::filesystem::path& currentPath) const noexcept
